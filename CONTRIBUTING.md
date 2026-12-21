@@ -14,9 +14,9 @@ Use a clean Host data directory and a separate port for integration tests. Impor
 ## Marketplace path / 市场流程
 
 1. Confirm publication rights and the license. Publish this source in a public GitHub repository. Keep manifest.json and built entries at repository root. Use a fresh version for every changed ZIP.
-2. Tag v1.0.0 and publish a stable GitHub Release with exactly one extension ZIP from dist/. Do not upload the source archive as an additional release asset. No image assets are declared.
-3. Submit the public repository URL through the [official issue form](https://github.com/BytePioneer-AI/codexhost-extensions-registry/issues/new?template=submit-extension.yml). Alternatively use the registry's source PR route; do not file both.
-4. The registry checks the package and opens a PR. A Node backend requires maintainer review. Wait for the merged entry, catalog.v2.json synchronization and an install from the marketplace on a clean Host before announcing availability.
+2. Tag the tested commit as `v<manifest version>` and publish a stable GitHub Release with exactly one installable ZIP from dist/. Do not upload the source archive as an additional asset. No image assets are declared.
+3. The marketplace already tracks `daymark-calendar`. Do not resubmit it. Follow the registry's documented sync procedure, then verify the version and download URL in catalog.v2.json.
+4. Verify a clean marketplace install before announcing availability. A published GitHub Release alone does not confirm catalog propagation.
 
 Reviewer notes: desktop + web + page + backend. User-triggered loopback setup only, no shell commands or background chat actions. Google private iCal feed or Google OAuth and read-only Calendar events. No remote code or transcript access. See PRIVACY.md for data boundaries.
 

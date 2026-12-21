@@ -2,11 +2,11 @@
   "manifestVersion": 2,
   "id": "daymark-calendar",
   "name": { "en": "Daymark · Google Calendar", "zh-CN": "此刻 · Google 日历" },
-  "version": "1.0.3",
+  "version": "1.0.5",
   "author": "Daymark contributors",
   "description": {
-    "en": "Current event, time left and what’s next, with local thread shortcuts. Read-only Google Calendar. Use a private iCal address or your own Desktop OAuth client.",
-    "zh-CN": "对话旁显示当前日程、剩余时间和下一项，可绑定本机会话与续接笔记。只读 Google 日历，支持 iCal 私密网址或桌面 OAuth。"
+    "en": "Read-only Google Calendar with automatic retries. Link the current local thread in one click or search recent thread titles.",
+    "zh-CN": "只读同步 Google 日历，显示当前日程、剩余时间和下一项。网络异常自动重试，可一键绑定当前会话或搜索近期会话标题。"
   },
   "details": {
     "en": "A movable agenda on Desktop and Web, not a chat bot. Connect on the Host computer. The local backend keeps credentials and shortcuts in a private file. Connected clients can see event titles, times and your optional notes. No transcript access.",

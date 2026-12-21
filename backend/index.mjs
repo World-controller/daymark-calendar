@@ -10,7 +10,7 @@ const tokenURL = 'https://oauth2.googleapis.com/token';
 const rand = () => randomBytes(32).toString('base64url');
 const minute = 60000;
 const fail = code => { throw new Error(code); };
-const faults = new Set(['reauthorize', 'permission', 'calendar', 'busy', 'network']);
+const faults = new Set(['reauthorize', 'permission', 'calendar', 'busy', 'network', 'format']);
 export function parseThread(value) {
   const text = String(value ?? '').trim();
   if (!text) return '';
@@ -197,12 +197,13 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
     } finally {await rm(tmp,{force:true});}
   }
 
-  let wizard, access, cache, inflight, fault, retries=0, nextTry=0;
+  let wizard, access, cache, inflight, fault, retries=0, nextTry=0, previousSync=0;
+  let lastFailure;
   let life=new AbortController();
   function reset() {
     life.abort();life=new AbortController();
-    access=cache=inflight=fault=undefined;
-    nextTry=retries=0;
+    access=cache=inflight=fault=lastFailure=undefined;
+    nextTry=retries=previousSync=0;
   }
   function remember(result) {
     access={bearer:result.access_token,until:clock()+Math.max(0,Number(result.expires_in || 3600)-90)*1000};
@@ -216,6 +217,7 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
         const etag=cache && now-cache.fetched<30*minute && cache.rows.some(row=>row.start>now) ? cache.etag : null;
         const result=await readFeed(http,auth.feed,now,signal,etag,auth.proxyPort);
         if (signal.aborted) return;
+        previousSync=fault?0:cache?.at || 0;
         cache=result?{...result,fetched:now,at:clock()}:{...cache,at:clock()};
         retries=0;nextTry=clock()+2*minute;fault=undefined;
         return;
@@ -229,6 +231,7 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
         try {
           const result=await listEvents(http,auth,access.bearer,now,signal);
           if (signal.aborted) return;
+          previousSync=fault?0:cache?.at || 0;
           cache={...result,at:clock()};
           retries=0;nextTry=clock()+minute;fault=undefined;
           return;
@@ -241,7 +244,12 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
     } catch(e) {
       if (signal.aborted) return;
       fault=faults.has(e.message) ? e.message : 'network';
-      nextTry=clock()+Math.min(15*minute,minute*2**Math.min(retries++,4));
+      previousSync=0;
+      const network=fault==='network';
+      const reason=['timeout','reset','refused','dns','tls','transport'].includes(e.reason)?e.reason:fault;
+      lastFailure={at:clock(),reason};
+      // Keep the last good data and time; retry transport failures within two minutes.
+      nextTry=lastFailure.at+Math.min(network?2*minute:15*minute,(network?20000:minute)*2**Math.min(retries++,6));
     }
   }
   function key(id) {
@@ -275,14 +283,21 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
       const signal=life.signal;
       inflight=refresh(disk.auth,signal).finally(()=>{if (!signal.aborted) inflight=undefined;});
     }
-    await inflight;
+    // Host 0.52 kills the entire backend after a 10 s invoke. Share the refresh
+    // but don't hold the RPC open while Google, the proxy or pagination is slow.
+    if (inflight) {
+      let timer;
+      try {
+        await Promise.race([inflight,new Promise(resolve=>{timer=setTimeout(resolve,250);})]);
+      } finally {clearTimeout(timer);}
+    }
     if (!disk.auth) return {connected:false};
     const rows=(cache?.rows || []).map(r=>{
       const link=disk.links.find(l=>l.id===r.id);
       return {...r,bound:Boolean(link?.thread),stopped:link?.stopped || '',next:link?.next || ''};
     });
-    return {connected:true,rows,at:cache?.at || 0,zone:cache?.zone || 'UTC',
-      more:Boolean(cache?.more),fault:fault || ''};
+    return {connected:true,rows,at:cache?.at || 0,previousSync,syncing:!!inflight,zone:cache?.zone || 'UTC',
+      more:Boolean(cache?.more),fault:fault || '',lastFailure:lastFailure||null,failures:retries,retryAt:fault?nextTry:0};
   });
   ctx.handle('readLink',({id})=>{
     key(id);

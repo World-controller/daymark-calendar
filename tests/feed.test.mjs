@@ -73,3 +73,66 @@ test('local proxy sees CONNECT to Google only, never a plaintext calendar link',
   assert.equal(target,'calendar.google.com:443');
   await assert.rejects(readFeed(offline,sample,now,AbortSignal.timeout(3000),undefined,70000),/network/);
 });
+
+test('slow refresh returns cached rows before Host deadline, coalesces and recovers without reconnecting',async t=>{
+  const dataDir=await mkdtemp(join(tmpdir(),'dm-stall-test-'));
+  const h={};let stamp=now,requests=0,drop;
+  const stop=await createBackend({dataDir,handle:(name,fn)=>{h[name]=fn;}},async()=>{
+    if(++requests===2) return new Promise((_,reject)=>{drop=reject;});
+    return new Response(calendar([review]));
+  },()=>stamp);
+  t.after(async()=>{await stop();await rm(dataDir,{recursive:true,force:true});});
+  const {link}=await h.setup();
+  const r=await fetch(link.replace('/setup/','/start/'),{method:'POST',headers:{origin:new URL(link).origin},body:new URLSearchParams({feed:sample})});
+  assert.equal(r.status,200);
+  const initial=await h.snapshot();
+  await h.save({id:initial.rows[0].id,thread:'sample-nav',stopped:'',next:''});
+  stamp+=121000;
+  const before=Date.now();
+  const [a,b]=await Promise.all([h.snapshot(),h.snapshot()]);
+  assert.ok(Date.now()-before<2000);
+  assert.equal(requests,2);
+  assert.equal(a.syncing,true);assert.equal(b.at,initial.at);
+  assert.equal(a.rows[0].bound,true);
+  drop(new Error('offline'));
+  await new Promise(resolve=>setImmediate(resolve));
+  const offline=await h.snapshot();
+  assert.equal(offline.fault,'network');assert.equal(offline.at,initial.at);
+  assert.equal(offline.syncing,false);assert.equal(requests,2);
+  stamp+=20001;
+  const recovered=await h.snapshot();
+  assert.equal(recovered.fault,'');assert.equal(recovered.previousSync,0);
+  assert.equal(recovered.rows[0].bound,true);
+  stamp+=121000;
+  const refreshed=await h.snapshot();
+  assert.equal(refreshed.previousSync,recovered.at);assert.ok(refreshed.at>recovered.at);
+  assert.equal(requests,4);
+});
+
+test('repeated proxy resets keep the prior success time, report failures and retry within two minutes',async t=>{
+  const dataDir=await mkdtemp(join(tmpdir(),'dm-network-test-'));
+  const h={};let stamp=now,fail=false;
+  const stop=await createBackend({dataDir,handle:(name,fn)=>{h[name]=fn;}},async()=>{
+    if(fail)throw Object.assign(new Error('must-not-return-this'),{code:'ECONNRESET'});
+    return new Response(calendar([review]));
+  },()=>stamp);
+  t.after(async()=>{await stop();await rm(dataDir,{recursive:true,force:true});});
+  const {link}=await h.setup();
+  const res=await fetch(link.replace('/setup/','/start/'),{method:'POST',headers:{origin:new URL(link).origin},body:new URLSearchParams({feed:sample})});
+  assert.equal(res.status,200);
+  const first=await h.snapshot();
+  stamp+=121000;fail=true;
+  for(let i=1;i<=6;i++){
+    const m=await h.snapshot();
+    assert.equal(m.at,first.at);assert.deepEqual(m.rows,first.rows);
+    assert.equal(m.failures,i);assert.equal(m.fault,'network');
+    assert.equal(m.lastFailure.reason,'reset');
+    assert.doesNotMatch(JSON.stringify(m),/must-not-return|private-fictional/);
+    assert.equal(m.retryAt-stamp,Math.min(120000,20000*2**(i-1)));stamp=m.retryAt;
+  }
+  fail=false;
+  const recovered=await h.snapshot();
+  assert.equal(recovered.at,stamp);assert.equal(recovered.retryAt,0);
+  assert.equal(recovered.fault,'');assert.equal(recovered.failures,0);
+  assert.equal(recovered.lastFailure.reason,'reset');
+});

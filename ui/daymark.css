@@ -53,3 +53,13 @@
   .dm-card.dm-floating {right:8px;top:calc(56px + env(safe-area-inset-top,0px));font-size:12px}
   .dm-card .dm-input {font-size:16px}
 }
+.dm-card .dm-current {margin:10px 0;padding:11px;background:var(--dm-tint);border-radius:12px}
+.dm-current .dm-text {margin:3px 0 10px}
+.dm-card .dm-current .dm-primary {width:100%;padding:8px 12px;text-align:center}
+.dm-card .dm-section {border-top:1px solid var(--dm-line);padding:9px 0}
+.dm-card .dm-section summary {cursor:pointer;color:var(--dm-muted);font-size:12px;font-weight:600}
+.dm-card .dm-recent summary {color:var(--dm-accent);font-size:13px}
+.dm-card .dm-choices {margin-top:5px;max-height:152px;overflow:auto}
+.dm-card .dm-choice {display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:8px 5px;color:var(--dm-ink);overflow-wrap:anywhere}
+.dm-card .dm-choice span {flex:none;color:var(--dm-accent)}
+.dm-detail .dm-actions {border-top:1px solid var(--dm-line);padding-top:6px;justify-content:space-between}

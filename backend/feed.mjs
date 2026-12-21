@@ -112,7 +112,14 @@ export async function readFeed(http,link,now,signal,etag,proxyPort) {
     r=proxyPort===undefined
       ? await http(url,{method:'GET',redirect:'error',credentials:'omit',headers,signal:timeout})
       : await tunneledFeed(url,proxyPort,headers,timeout);
-  } catch { throw new Error('network'); }
+  } catch (error) {
+    const code=error.cause?.code||error.code;
+    const reason=timeout.aborted?'timeout':({
+      ECONNRESET:'reset',ECONNREFUSED:'refused',ENOTFOUND:'dns',ETIMEDOUT:'timeout',
+      EAI_AGAIN:'dns',ERR_TLS_CERT_ALTNAME_INVALID:'tls',UND_ERR_CONNECT_TIMEOUT:'timeout'
+    })[code]||'transport';
+    throw Object.assign(new Error('network'),{reason});
+  }
   if (r.status===304 && etag) return null;
   if(r.status===429 || r.status>=500) throw new Error('busy');
   if (!r.ok || !r.body) reject();
