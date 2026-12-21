@@ -1,0 +1,18 @@
+{
+  "name": "daymark-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "bundle": "node tools/build.mjs && python3 tools/bundle.py"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "jsdom": "31.3.0"
+  }
+}

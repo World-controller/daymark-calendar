@@ -1,0 +1,55 @@
+.dm-card {
+  color-scheme:light dark;
+  --dm-ink:light-dark(#132f2c,#e0f2ed);--dm-paper:light-dark(#fbfdfa,#172522);
+  --dm-accent:light-dark(#066857,#71e3be);--dm-muted:light-dark(#516967,#aac0bb);
+  --dm-tint:light-dark(#def4eb,#20453b);--dm-line:light-dark(#d5e3dd,#36534a);
+  background:var(--dm-paper);color:var(--dm-ink);border:1px solid var(--dm-line);
+  border-radius:17px;font:13px/1.5 system-ui,sans-serif;text-align:left;
+  overflow-wrap:anywhere;pointer-events:auto;isolation:isolate;
+}
+.dm-card,.dm-card * {box-sizing:border-box}
+.dm-card.dm-floating {position:fixed;z-index:999;right:18px;top:calc(62px + env(safe-area-inset-top,0px));width:min(318px,calc(100vw - 24px));max-height:calc(100dvh - 85px);overflow:auto;box-shadow:0 6px 32px #152e2921,0 1px 4px #152e2912;overscroll-behavior:contain}
+.dm-card.dm-page {margin:24px auto;width:min(640px,95%);padding:10px}
+.dm-card .dm-header,.dm-card .dm-top,.dm-card .dm-next,.dm-card .dm-actions,.dm-card .dm-item {display:flex;align-items:center;gap:9px}
+.dm-card .dm-header {padding:10px 14px 3px}
+.dm-card .dm-grip {color:var(--dm-accent);letter-spacing:.12em;font-size:11px;font-weight:750;flex:1;white-space:nowrap}
+.dm-floating .dm-grip {cursor:move;touch-action:none;user-select:none}
+.dm-card .dm-status {font-size:11px;color:var(--dm-muted)}
+.dm-card button,.dm-card a {font:inherit;display:inline-block;cursor:pointer;color:var(--dm-accent);padding:5px 9px;border:none;background:none;appearance:none;line-height:1.5;text-decoration:none;border-radius:9px;text-align:left}
+.dm-card button:disabled {opacity:.6;cursor:progress}
+.dm-card button:hover,.dm-card a:hover {filter:brightness(.92);background:var(--dm-tint);color:var(--dm-accent)}
+.dm-card :focus-visible {outline:2px solid var(--dm-accent);outline-offset:2px}
+.dm-card .dm-icon {padding:0 3px;text-align:center;min-width:24px;min-height:25px}
+.dm-card .dm-primary {background:var(--dm-accent);color:var(--dm-paper);font-weight:600}
+.dm-card .dm-title {font-size:16px;letter-spacing:-.02em;font-weight:680;color:var(--dm-ink);padding:0;flex:1;min-width:0;line-height:1.4}
+.dm-floating .dm-title,.dm-floating .dm-next .dm-text,.dm-floating .dm-next .dm-link,.dm-floating .dm-note {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dm-card .dm-left {color:var(--dm-accent);background:var(--dm-tint);border-radius:8px;font-weight:650;padding:3px 6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dm-card .dm-core {padding:7px 15px 13px}
+.dm-card .dm-small,.dm-card .dm-label {display:block;color:var(--dm-muted);font-size:12px}
+.dm-card .dm-next {margin-top:7px;align-items:baseline}
+.dm-card .dm-next .dm-small {flex:none}
+.dm-card .dm-text {display:block;white-space:pre-wrap}
+.dm-card .dm-link {font-weight:610;padding:0;margin-top:6px}
+.dm-card .dm-next .dm-link {margin:0}
+.dm-card .dm-progress {display:block;width:100%;height:4px;accent-color:var(--dm-accent);border:0;margin:11px 0 9px}
+.dm-card .dm-progress::-webkit-progress-bar {background:var(--dm-line);border-radius:4px}
+.dm-card .dm-progress::-webkit-progress-value {background:var(--dm-accent);border-radius:4px}
+.dm-card .dm-note {color:var(--dm-accent);margin:7px 0 0;white-space:pre-wrap}
+.dm-card .dm-detail:not(:empty) {border-top:1px solid var(--dm-line);padding:10px 14px 14px}
+.dm-floating .dm-detail {max-height:min(47dvh,430px);overflow:auto}
+.dm-card .dm-item {border-bottom:1px solid var(--dm-line);padding:8px 0}
+.dm-card .dm-itemtext {flex:1;min-width:0}
+.dm-card .dm-item button {white-space:nowrap}
+.dm-card .dm-label {margin:6px 0}
+.dm-card .dm-input {display:block;margin-top:4px;width:100%;padding:7px 9px;font:inherit;font-size:14px;background:var(--dm-paper);border:1px solid var(--dm-line);color:var(--dm-ink);border-radius:8px;resize:vertical}
+.dm-card .dm-notice:not(:empty) {padding:11px 14px;border-top:1px solid var(--dm-line)}
+.dm-card .dm-notice a {margin-top:6px}
+.dm-card .dm-warn {margin-top:7px;color:light-dark(#95491c,#ffb784)}
+.dm-card.dm-mini {width:min(246px,calc(100vw - 24px))}
+.dm-mini .dm-core {padding:2px 14px 9px}
+.dm-mini .dm-title {font-size:13px;display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.dm-mini .dm-notice {display:none}
+@media(max-width:540px) {
+  .dm-card.dm-floating {right:8px;top:calc(56px + env(safe-area-inset-top,0px));font-size:12px}
+  .dm-card .dm-input {font-size:16px}
+}
