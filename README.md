@@ -13,15 +13,15 @@
 
 适配 CodexHost 0.52.0 的统一 Host 扩展（manifest v2）。需支持本地 Node 后端。请只在信任的 Host 安装。
 
-1. 从仓库 Releases 下载 **daymark-calendar-1.0.0.zip**（不是 GitHub 自动生成的源码包）。从 CodexHost 插件中心选「导入插件」→ 本地 ZIP，检查并启用。市场审核通过后，也可从市场搜索 **Daymark** 安装。
+1. 从仓库 Releases 下载 **daymark-calendar-版本号.zip**（不是 GitHub 自动生成的源码包）。从 CodexHost 插件中心选「导入插件」→ 本地 ZIP，检查并启用。市场审核通过后，也可从市场搜索 **Daymark** 安装。
 2. 打开主界面，日程卡默认位于右上方。拖动 DAYMARK 字样移动，− 缩小，••• 查看更多安排与设置。在插件中心打开独立页面也可管理。
 3. 点「看示例」即可体验，不需要 Google 账号。示例不会打开会话或保存数据。点「••• → 退出示例」返回。
 
 ## 快速连接：不用注册开发者账号
 
-1. 在运行 CodexHost 的电脑上打开 [Google 日历设置](https://calendar.google.com/calendar/u/0/r/settings)。在左侧「我的日历的设置」中选择日历 →「整合日历」→ 复制「iCal 格式的私密网址」。不是公开网址，不要把日历设为公开。
-2. 在日程卡点「连接日历」→「在本机浏览器继续」。**只粘贴到这个临时本机表单，不要发送到聊天、Issue 或截图中**。链接就是一把只读钥匙，持有者可看到该日历的完整内容。建议使用单独的工作日历。
-3. 点击「只读连接」。Host 验证通过后日程卡自动更新。若地址泄露，在 Google 日历原处重置并重新连接。学校或企业管理员可能禁用了该地址，可使用下方 OAuth 方式。
+1. 在运行 CodexHost 的电脑上点「连接日历」→「在本机浏览器继续」。连接页可切换中文和英文。
+2. 点「打开 Google 日历设置」，在左侧「我的日历设置」下选日历，点「集成日历」，复制「以 iCal 格式显示的非公开网址」。不要使用公开网址或将日历设为公开。
+3. 回到连接页，粘贴网址并点「只读连接日历」。**只粘贴到这个临时本机表单，不要发送到聊天、Issue 或截图中**。持有链接者可查看整个日历。若泄露，请在 Google 日历重置并重新连接。
 
 [Google 官方说明](https://support.google.com/calendar/answer/37648?hl=zh-Hans)。每个 Host 同时连接一个日历，重新连接成功会清空旧日历的本地绑定和备注。
 
@@ -31,7 +31,7 @@
 
 1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立或选择自己的项目，启用 [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)。在 Google Auth Platform 填写应用信息、受众和联系信息。外部应用若处于 Testing，请把要授权的账号加入测试用户。
 2. 在数据访问中仅配置 `https://www.googleapis.com/auth/calendar.events.readonly`。创建 **Desktop app / 桌面应用** OAuth 客户端，保存 Client ID 和 Client secret。不能用 API Key、服务账号或 Web 客户端替代。
-3. 在日程卡点「连接日历」，在 **Host 电脑的系统浏览器** 打开一次性本机链接，5 分钟内展开「高级：使用 Google OAuth」，填写上述两项。Calendar ID 保留 `primary` 即自己的主日历，或填一个有权查看的日历 ID。不要在聊天中发送密钥、授权链接或验证码。
+3. 在日程卡点「连接日历」，在 **Host 电脑的系统浏览器** 打开一次性本机链接，5 分钟内展开「没有非公开网址？使用 Google OAuth」，填写上述两项。Calendar ID 保留 `primary` 即自己的主日历，或填一个有权查看的日历 ID。不要在聊天中发送密钥、授权链接或验证码。
 4. 在 Google 页面核对应用、账号和只读权限，确认后回到对话。日程卡可见时会自动刷新。若显示未授权，检查客户端类型、API、测试用户名单、组织策略。外部测试应用可能出现刷新令牌短期过期，届时请重新授权。重新连接成功会清除原账号的绑定与笔记，请先自行保留需要的内容。
 
 ## 绑定与跳转
@@ -46,7 +46,7 @@
 
 Daymark is a community **CodexHost** extension targeting 0.52.0. Import the packaged ZIP in Plugins, enable it, then try Preview. A movable card appears on the main Desktop/Web surface. It shows current work, minutes remaining, next event, idle gaps and optional hand-off notes. Use the overflow menu to see overlapping or all-day events.
 
-**No developer account needed.** Go to Google Calendar settings → select a calendar → Integrate calendar → Secret address in iCal format. Do not make your calendar public. In Daymark press Connect. Paste the private address only into the short-lived loopback form on the Host computer. Anyone with this address can read the whole calendar. Never post it in chat or issues. Refresh is approximately every two minutes, plus upstream caching.
+**No developer account needed.** In Daymark press Connect, then open the local setup page. Follow the illustrated shortcut to Google Calendar settings → select a calendar → Integrate calendar → Secret address in iCal format. Do not make your calendar public. Paste the private address only into the short-lived loopback form on the Host computer. Anyone with this address can read the whole calendar. Never post it in chat or issues. Refresh is approximately every two minutes, plus upstream caching.
 
 **Optional OAuth:** Enable the Calendar API in your Google Cloud project. Set up the consent screen, add yourself as a test user if necessary and create a **Desktop app** OAuth client. Select Connect. Open the temporary loopback link on the computer running the Host, enter your own client ID and client secret there, and grant read-only event access. Use primary or one accessible calendar ID. This is not a hosted OAuth service.
 

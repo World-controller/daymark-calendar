@@ -57,3 +57,19 @@ test('local setup needs only a private link, shared cache updates and maps chang
   assert.equal(requests,2);
   await h.disconnect();
 });
+
+test('local proxy sees CONNECT to Google only, never a plaintext calendar link',async t=>{
+  const {createServer}=await import('node:http');
+  const server=createServer();
+  let target='';
+  server.on('connect',(req,socket)=>{
+    target=req.url;
+    socket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const offline=async()=>assert.fail('no fallback');
+  await assert.rejects(readFeed(offline,sample,now,AbortSignal.timeout(3000),undefined,server.address().port),/network/);
+  assert.equal(target,'calendar.google.com:443');
+  await assert.rejects(readFeed(offline,sample,now,AbortSignal.timeout(3000),undefined,70000),/network/);
+});

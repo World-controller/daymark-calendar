@@ -113,9 +113,10 @@ export function renderDaymark(root,api,kind) {
   async function setup() {
     const {link}=await call('setup');
     if(!/^http:\/\/127\.0\.0\.1:\d+\/setup\/[A-Za-z0-9_-]+$/.test(link))throw new Error();
+    const local=link+'?lang='+(zh?'zh':'en');
     const a=make('a','dm-primary',t('在本机浏览器继续 ↗','Continue in local browser ↗'));
-    a.href=link;a.target='_blank';a.rel='noopener noreferrer';
-    const url=make('input','dm-input');url.value=link;url.readOnly=true;url.onclick=()=>url.select();
+    a.href=local;a.target='_blank';a.rel='noopener noreferrer';
+    const url=make('input','dm-input');url.value=local;url.readOnly=true;url.onclick=()=>url.select();
     notice(t('仅在 Host 电脑打开，5 分钟有效。若无法点击，请复制到系统浏览器。','Host computer only. Expires in 5 minutes. Copy into your browser if needed.'));
     message.append(a,url);
   }
@@ -147,7 +148,7 @@ export function renderDaymark(root,api,kind) {
     if(!data.connected){
       content.append(make('strong','dm-title',t('此刻，该做什么？','What’s on now?')));
       if(!compact) {
-        content.append(make('p','dm-small',t('复制 Google 日历的 iCal 私密网址，在 Host 电脑连接。无需开发者账号。','Connect your Google Calendar on this Host using its secret iCal address. No developer account required.')));
+        content.append(make('p','dm-small',t('在 Host 电脑打开连接页，按图复制 Google 日历的非公开网址即可。','Open setup on this Host for an illustrated guide to your secret iCal address.')));
         content.append(button(t('连接日历','Connect'),setup,'dm-primary'),button(t('看示例','Preview'),preview));
       }
     }else if(offline && !data.at){
@@ -204,8 +205,8 @@ export function renderDaymark(root,api,kind) {
       }
     }
     if(!floating)parts.push(make('p','dm-small',t(
-      '在 Host 电脑连接：Google 日历设置 → 选择日历 → 整合日历 → iCal 格式的私密网址。仅在本机连接页填写，切勿在聊天中发送。也支持桌面 OAuth。绑定仅针对单次日程；可粘贴 CodexHost 本机会话链接。在主界面点标题即可返回会话。共享此 Host 的已授权客户端可见标题、时间和备注。',
-      'Use Google Calendar → Settings → Integrate calendar → Secret address in iCal format. Enter this only on the local setup page, never in chat. Desktop OAuth is also available. Links apply to one occurrence. Paste a local thread link. Click its event title on the main card to return. Authorized clients of this Host can see titles, times and notes.')));
+      '连接页提供 Google 日历设置直达入口和图示。仅在本机连接页填写，切勿在聊天中发送。也支持桌面 OAuth。绑定仅针对单次日程；可粘贴 CodexHost 本机会话链接。在主界面点标题即可返回会话。共享此 Host 的已授权客户端可见标题、时间和备注。',
+      'Setup includes a Google Calendar settings shortcut and illustrated steps. Enter this only on the local setup page, never in chat. Desktop OAuth is also available. Links apply to one occurrence. Paste a local thread link. Click its event title on the main card to return. Authorized clients of this Host can see titles, times and notes.')));
     detail.replaceChildren(...parts);
     if(demo)detail.append(button(t('退出示例','Exit preview'),()=>{demo=null;notice('');draw(true);}));
   }

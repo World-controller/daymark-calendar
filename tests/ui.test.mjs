@@ -81,3 +81,20 @@ test('Page: unconfigured state never fabricates real events; opt-in preview',asy
   assert.match(d.body.textContent,/shoreline/);assert.deepEqual(h.actions,[]);
   dispose();assert.equal(h.times.size,0);
 });
+
+test('page: setup link and copy fallback follow the Host language',async t=>{
+  for(const locale of ['zh-CN','en']){
+    const h=host(t);
+    h.model.connected=false;
+    h.api.locale=locale;
+    const link='http://127.0.0.1:31234/setup/fictional';
+    h.api.backend.invoke=async method=>method==='snapshot'?h.model:{link};
+    const clean=mount(h.document.body,h.api);await settle();
+    const btn=[...h.document.querySelectorAll('button')].find(b=>/^(连接日历|Connect)$/.test(b.textContent));
+    btn.click();await settle();
+    const url=link+'?lang='+locale.slice(0,2);
+    assert.equal(h.document.querySelector('a').href,url);
+    assert.equal(h.document.querySelector('input[readonly]').value,url);
+    clean();
+  }
+});

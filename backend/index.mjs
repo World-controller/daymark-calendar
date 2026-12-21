@@ -1,3 +1,4 @@
+import { setupPage, resultPage } from './setup.mjs';
 import { privateFeed, readFeed } from './feed.mjs';
 import { createServer } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
@@ -10,8 +11,6 @@ const rand = () => randomBytes(32).toString('base64url');
 const minute = 60000;
 const fail = code => { throw new Error(code); };
 const faults = new Set(['reauthorize', 'permission', 'calendar', 'busy', 'network']);
-const html = (title, content) => '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daymark</title><style>body{background:#f2f5f4;color:#163832;font:16px/1.6 system-ui;margin:7vh auto;padding:20px;max-width:520px}main{background:white;padding:28px;border:1px solid #d3e1db;border-radius:20px}label,input{display:block}label{margin:14px 0}input,button{font:inherit;padding:8px;border:1px solid #91b4aa;border-radius:9px;box-sizing:border-box;width:100%}button{background:#146d5b;color:white}</style><main><b>DAYMARK / Google Calendar</b><h2>'+title+'</h2>'+content+'</main></html>';
-
 export function parseThread(value) {
   const text = String(value ?? '').trim();
   if (!text) return '';
@@ -75,13 +74,16 @@ export async function listEvents(http, auth, access, now, signal) {
 function authWindow(http, onGrant, clock) {
   const nonce = rand(), state = rand(), verifier = rand();
   const challenge = createHash('sha256').update(verifier).digest('base64url');
-  let origin, client, used = false;
+  let origin, client, used = false, english = false;
+  const expires=clock()+5*minute;
+  const expired=()=>clock()>=expires;
   const life = new AbortController();
   const server = createServer(async (req,res) => {
     let isCallback=false;
     const reply = (status, content) => {
       res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
-        'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
+        // no-referrer makes browsers send Origin: null on form POST. Keep strict origin checks.
+        'Referrer-Policy':'same-origin','X-Content-Type-Options':'nosniff',
         'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'"});
       res.end(content);
     };
@@ -89,23 +91,14 @@ function authWindow(http, onGrant, clock) {
       if ('http://'+req.headers.host !== origin || used) return reply(403,'Expired');
       const url = new URL(req.url,origin);
       if (url.origin !== origin) return reply(403,'Invalid request');
+      if (expired()) return reply(410,resultPage(english,'expired'));
       if (req.method==='GET' && url.pathname==='/setup/'+nonce && !client) {
-        return reply(200,html('连接只读日历 · Read only',
-          '<p>无需开发者账号 · No developer account needed</p>'+
-          '<p>打开 Google 日历网页版 → 设置 → 选择日历 → 整合日历 → 复制「iCal 格式的私密网址」。</p>'+
-          '<p>Google Calendar → Settings → your calendar → Integrate calendar → Secret address in iCal format.</p>'+
-          '<p><b>仅在本机粘贴，勿分享或发到聊天。持有链接者可读取整个日历。<br>Keep it private: anyone with the link can read the full calendar.</b></p>'+
-          '<form action="/start/'+nonce+'" method="post" autocomplete="off">'+
-          '<label>iCal 私密网址 · Secret address<input type="password" required name="feed" maxlength="2048" autocomplete="off" spellcheck="false"></label>'+
-          '<button>只读连接 · Connect read-only</button></form>'+
-          '<hr><details><summary>高级：使用 Google OAuth · Advanced</summary>'+
-          '<p>适用于没有私密网址的用户。需要桌面 OAuth 客户端。 Requires a Desktop OAuth client.</p>'+
-          '<form action="/start/'+nonce+'" method="post" autocomplete="off">'+
-          '<label>Client ID<input required name="id" maxlength="255"></label>'+
-          '<label>Client secret<input required type="password" name="secret" maxlength="512"></label>'+
-          '<label>Calendar ID · 日历 ID<input name="calendar" value="primary" maxlength="320"></label>'+
-          '<button>在 Google 授权 · Continue</button></form></details>'));
+        const lang=url.searchParams.get('lang');
+        english=lang ? lang==='en' : /^en/i.test(req.headers['accept-language'] || '');
+        return reply(200,setupPage(nonce,english));
       }
+      if (req.method==='POST' && url.pathname==='/start/'+nonce && req.headers.origin!==origin)
+        return reply(403,resultPage(english,'origin'));
       if (req.method==='POST' && url.pathname==='/start/'+nonce && req.headers.origin===origin &&
           req.headers['content-type']?.startsWith('application/x-www-form-urlencoded') && !client) {
         let body='';
@@ -114,23 +107,37 @@ function authWindow(http, onGrant, clock) {
           if (body.length>4096) return reply(413,'Too large');
         }
         const data=new URLSearchParams(body);
+        if (expired()) return reply(410,resultPage(english,'expired'));
         if (used || client) return reply(409,'Already in use');
+        english=data.get('lang')==='en';
         if (data.has('feed')) {
+          const address=data.get('feed').trim();
+          let feed;
+          try { feed=privateFeed(address); }
+          catch {
+            const reason=address.startsWith('https://calendar.google.com/calendar/embed') ? 'embed'
+              : address.includes('/public/basic.ics') ? 'public' : 'invalid';
+            return reply(400,resultPage(english,reason,nonce));
+          }
+          const port=data.get('proxyPort')?.trim();
+          if (port && (!/^\d{4,5}$/.test(port) || +port<1024 || +port>65535))
+            return reply(400,resultPage(english,'port',nonce));
+          const auth=port?{feed,proxyPort:+port}:{feed};
           used=true;isCallback=true;
           try {
-            const feed=privateFeed(data.get('feed'));
-            const initial=await readFeed(http,feed,clock(),life.signal);
-            await onGrant({feed},null,initial);
-            return reply(200,html('已连接 · Connected','返回 CodexHost 即可。 Return to CodexHost.'));
-          } catch {
-            return reply(400,html('连接失败 · Not connected','请检查私密网址、网络或使用 OAuth。 Check the address or use OAuth. Reopen setup in Daymark.'));
+            const initial=await readFeed(http,feed,clock(),life.signal,undefined,auth.proxyPort);
+            await onGrant(auth,null,initial);
+            return reply(200,resultPage(english,'success'));
+          } catch (error) {
+            const reason=['network','format','busy'].includes(error.message)?error.message:'feed';
+            return reply(400,resultPage(english,reason));
           }
         }
         const client_id=data.get('id')?.trim(), client_secret=data.get('secret')?.trim();
         const calendar=data.get('calendar')?.trim() || 'primary';
         if (!/^[\w-]{1,220}\.apps\.googleusercontent\.com$/.test(client_id || '') ||
             !client_secret || client_secret.length>512 || !/^[^/\s?#]{1,320}$/.test(calendar) ||
-            calendar==='.' || calendar==='..' || client) return reply(400,'Invalid settings');
+            calendar==='.' || calendar==='..' || client) return reply(400,resultPage(english,'oauth',nonce));
         client={client_id,client_secret,calendar};
         const params=new URLSearchParams({client_id, redirect_uri:origin+'/callback', response_type:'code',
           scope,state,code_challenge:challenge,code_challenge_method:'S256',access_type:'offline',prompt:'consent'});
@@ -147,21 +154,22 @@ function authWindow(http, onGrant, clock) {
         code,redirect_uri:origin+'/callback',code_verifier:verifier},life.signal);
       if (!result.refresh_token) fail('denied');
       await onGrant({...client, refresh_token:result.refresh_token},result);
-      reply(200,html('已连接 · Connected','可关闭此窗口并返回 CodexHost。 You can close this window.'));
+      reply(200,resultPage(english,'success'));
     } catch {
-      if (!res.headersSent) reply(400,html('未完成授权 · Not connected','请检查客户端配置并重新连接。 Check your Desktop client and try again.'));
+      if (!res.headersSent) reply(400,resultPage(english,'oauth'));
     } finally {
       if (isCallback) stop();
     }
   });
   const stop = () => { clearTimeout(timer);life.abort();server.close();server.closeIdleConnections(); };
-  const timer=setTimeout(stop,5*minute);
+  // After the 5-minute deadline only serve an expiry notice, never accept new grants.
+  const timer=setTimeout(stop,10*minute);
   timer.unref();
   return new Promise((resolve,reject)=>{
     server.once('error',()=>{stop();reject(new Error('loopback'));});
     server.listen(0,'127.0.0.1',()=>{
       origin='http://127.0.0.1:'+server.address().port;
-      resolve({link:origin+'/setup/'+nonce,stop,active:()=>!life.signal.aborted});
+      resolve({link:origin+'/setup/'+nonce,stop,active:()=>!life.signal.aborted && !expired()});
     });
   });
 }
@@ -206,7 +214,7 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
     try {
       if (auth.feed) {
         const etag=cache && now-cache.fetched<30*minute && cache.rows.some(row=>row.start>now) ? cache.etag : null;
-        const result=await readFeed(http,auth.feed,now,signal,etag);
+        const result=await readFeed(http,auth.feed,now,signal,etag,auth.proxyPort);
         if (signal.aborted) return;
         cache=result?{...result,fetched:now,at:clock()}:{...cache,at:clock()};
         retries=0;nextTry=clock()+2*minute;fault=undefined;
@@ -247,6 +255,7 @@ export async function createBackend(ctx, http = fetch, clock = Date.now) {
 
   ctx.handle('setup',()=>serial(async()=>{
     if (wizard?.active()) return {link:wizard.link};
+    wizard?.stop();
     const session=await authWindow(http,(auth,tokens,initial)=>serial(async()=>{
       if (wizard!==session || !session.active()) fail('cancelled');
       // A fresh connection never inherits another calendar's shortcuts.

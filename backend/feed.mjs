@@ -1,3 +1,4 @@
+import {Agent, get} from 'node:https';
 import ICAL from '../third_party/ical.mjs';
 import {createHash} from 'node:crypto';
 
@@ -89,12 +90,36 @@ export function parseFeed(body,now) {
   return {zone,rows:[...days.slice(0,16),...timed.slice(0,48)],more:timed.length>48||days.length>16};
 }
 
-export async function readFeed(http,link,now,signal,etag) {
-  const r=await http(privateFeed(link),{method:'GET',redirect:'error',credentials:'omit',
-    headers:etag?{'If-None-Match':etag}:{},signal:AbortSignal.any([signal,AbortSignal.timeout(12000)])});
+// Scope the optional CONNECT tunnel to this iCal request. Never change Host proxy settings.
+function tunneledFeed(url,port,headers,signal) {
+  if(!Number.isInteger(port) || port<1024 || port>65535) reject();
+  const agent=new Agent({proxyEnv:{HTTPS_PROXY:'http://127.0.0.1:'+port},keepAlive:false});
+  return new Promise((resolve,rejectRequest)=>{
+    get(url,{agent,headers,signal},response=>{
+      const status=response.statusCode;
+      if(status!==200) response.destroy();
+      resolve({status,ok:status===200,headers:new Headers(response.headers),body:response});
+    }).on('error',rejectRequest);
+  });
+}
+
+export async function readFeed(http,link,now,signal,etag,proxyPort) {
+  const url=privateFeed(link);
+  const headers=etag?{'If-None-Match':etag}:{};
+  const timeout=AbortSignal.any([signal,AbortSignal.timeout(15000)]);
+  let r;
+  try {
+    r=proxyPort===undefined
+      ? await http(url,{method:'GET',redirect:'error',credentials:'omit',headers,signal:timeout})
+      : await tunneledFeed(url,proxyPort,headers,timeout);
+  } catch { throw new Error('network'); }
   if (r.status===304 && etag) return null;
   if(r.status===429 || r.status>=500) throw new Error('busy');
-  if (!r.ok || !r.body || Number(r.headers.get('content-length'))>sizeLimit) reject();
+  if (!r.ok || !r.body) reject();
+  if (Number(r.headers.get('content-length'))>sizeLimit) {
+    if(proxyPort!==undefined) r.body.destroy();
+    reject();
+  }
   const chunks=[];
   let size=0;
   for await (const part of r.body) {
@@ -102,6 +127,8 @@ export async function readFeed(http,link,now,signal,etag) {
     if(size>sizeLimit) reject();
     chunks.push(part);
   }
-  const result=parseFeed(Buffer.concat(chunks).toString('utf8'),now);
+  let result;
+  try {result=parseFeed(Buffer.concat(chunks).toString('utf8'),now);}
+  catch {throw new Error('format');}
   return {...result,etag:r.headers.get('etag')};
 }

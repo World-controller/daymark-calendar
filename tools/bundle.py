@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 manifest = json.loads((root / 'manifest.json').read_text())
 version = manifest['version']
 assert version == json.loads((root / 'package.json').read_text())['version']
-files = ['manifest.json', 'backend/index.mjs', 'backend/feed.mjs', 'third_party/ical.mjs', 'third_party/ical-LICENSE.txt', 'ui/desktop.js', 'ui/page.mjs',
+files = ['manifest.json', 'backend/index.mjs', 'backend/setup.mjs', 'backend/feed.mjs', 'third_party/ical.mjs', 'third_party/ical-LICENSE.txt', 'ui/desktop.js', 'ui/page.mjs',
          'ui/web.mjs', 'ui/daymark.css', 'README.md', 'PRIVACY.md', 'LICENSE']
 source = files + ['.gitignore', 'package.json', 'CONTRIBUTING.md', 'src/view.mjs',
                   'tools/build.mjs', 'tools/bundle.py', 'tests/backend.test.mjs', 'tests/feed.test.mjs', 'tests/ui.test.mjs']

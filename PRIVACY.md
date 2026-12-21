@@ -1,5 +1,8 @@
 # Privacy / 隐私
 
+- 可选本机代理：仅在手动指定端口时保存该端口，iCal 通过 127.0.0.1 上的 HTTP CONNECT 隧道访问 Google，保持 HTTPS 证书校验。
+- Optional local proxy: a configured port is saved for this feed only. HTTPS to Google uses HTTP CONNECT via 127.0.0.1 with certificate verification enabled.
+
 - 简易连接：本机后端向 calendar.google.com 只读获取用户提供的 iCal 私密订阅。**完整订阅可能含敏感详情和历史事项**，仅在 Host 内存中解析，页面只接收日程显示所需的字段。私密链接是凭据，同样存在下述本机私有文件。不会上传给维护者，不接受任意外部地址或跨站跳转。泄露请立刻到 Google 日历设置重置私密地址。
 - OAuth 方式：只用 Google Calendar 事件只读范围。数据请求仅为所选日历的 events.list；授权及续期使用 Google OAuth。查询标题、开始和结束、时区、事件 ID、状态、类型以及与拒绝判断有关的标志。不请求正文、与会者邮箱、地点或会议链接。无写日历、私聊读取、发消息、广告、分析或第三方同步。
 - 授权时仅在运行 Host 的电脑监听 127.0.0.1 随机端口，使用一次性链接、state 与 PKCE S256。仅向 Google 日历订阅、OAuth 与 Calendar API 的对应端点请求，不向项目维护者发送。访问令牌和事件列表仅留在后端内存。浏览器历史可能保留过期回调地址，请勿分享。

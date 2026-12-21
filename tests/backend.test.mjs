@@ -134,3 +134,75 @@ test('binding and notes survive restart, token refresh, unlink and erase',async 
   await assert.rejects(stat(f.path),{code:'ENOENT'});
   assert.deepEqual(await h.snapshot(),{connected:false});
 });
+
+test('setup: localized Google shortcuts, masked local POST and optional Desktop OAuth',async t=>{
+  const f=await fixture(t);
+  const {link}=await f.handlers.setup();
+  const {JSDOM}=await import('jsdom');
+  for(const lang of ['zh','en']){
+    const url=link+'?lang='+lang;
+    const response=await fetch(url);
+    assert.equal(response.headers.get('referrer-policy'),'same-origin');
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.match(response.headers.get('content-security-policy'),/default-src 'none'/);
+    const {window}=new JSDOM(await response.text(),{url});
+    const d=window.document;
+    assert.equal(d.documentElement.lang,lang==='zh'?'zh-CN':'en');
+    assert.match(d.querySelector('figure').textContent,lang==='zh'?/以 iCal 格式显示的非公开网址/:/Secret address in iCal format/);
+    assert.doesNotMatch(d.querySelector('.grid').textContent,lang==='zh'?/Secret address in iCal format/:/日历/);
+    assert.equal(d.querySelector('.cta').href,'https://calendar.google.com/calendar/u/0/r/settings');
+    assert.equal(d.querySelector('nav a:not([aria-current])').href,link+'?lang='+(lang==='zh'?'en':'zh'));
+    assert.equal(d.querySelectorAll('details[open]').length,0);
+    assert.equal(d.querySelector('[name=proxyPort]').value,'');
+    assert.ok(d.querySelector('details a[href$="/auth/clients/create"]'));
+    assert.equal(d.querySelector('script, [src]'),null);
+    for(const a of d.querySelectorAll('a[target]')){
+      assert.equal(a.target,'_blank');
+      assert.ok(a.relList.contains('noreferrer') && a.relList.contains('noopener'));
+      assert.equal(a.protocol,'https:');
+    }
+    assert.equal(d.forms.length,2);
+    for(const form of d.forms){
+      assert.equal(form.method,'post');
+      assert.equal(form.action,link.replace('/setup/','/start/'));
+      assert.equal(form.elements.namedItem('lang').value,lang);
+      assert.equal(form.querySelector('input[type=password]').autocomplete,'off');
+    }
+    assert.equal(d.querySelector('[name=calendar]').value,'primary');
+    window.close();
+  }
+  assert.deepEqual(f.counts(),[0,0]);
+});
+
+test('browser form distinguishes origin, wrong links and expiry without consuming a valid session',async t=>{
+  const f=await fixture(t);
+  const {link}=await f.handlers.setup();
+  const {origin}=new URL(link);
+  const send=(feed,source=origin)=>fetch(link.replace('/setup/','/start/'),{
+    method:'POST',headers:{origin:source},body:new URLSearchParams({feed,lang:'zh'})});
+  const rejected=await send('not-an-address','null');
+  assert.equal(rejected.status,403);
+  assert.match(await rejected.text(),/无法验证提交来源/);
+  for(const [input,message] of [
+    ['https://calendar.google.com/calendar/embed?src=demo%40example.invalid',/网页嵌入地址/],
+    ['https://calendar.google.com/calendar/ical/demo/public/basic.ics',/公开 iCal 网址/],
+    ['not-an-address',/请使用 Google 日历/]
+  ]){
+    const response=await send(input);
+    assert.equal(response.status,400);
+    const html=await response.text();
+    assert.match(html,message);
+    assert.equal(html.includes(input),false);
+    assert.match(html,/重新填写/);
+    assert.equal((await fetch(link)).status,200);
+  }
+  for(let i=0;i<5;i++) f.advance();
+  const expired=await send('not-an-address');
+  assert.equal(expired.status,410);
+  assert.match(await expired.text(),/连接页已过期/);
+  const next=await f.handlers.setup();
+  assert.notEqual(next.link,link);
+  assert.equal((await fetch(next.link)).status,200);
+  assert.deepEqual(f.counts(),[0,0]);
+  assert.deepEqual(await f.handlers.snapshot(),{connected:false});
+});

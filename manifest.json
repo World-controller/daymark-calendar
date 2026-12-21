@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "daymark-calendar",
   "name": { "en": "Daymark · Google Calendar", "zh-CN": "此刻 · Google 日历" },
-  "version": "1.0.0",
+  "version": "1.0.3",
   "author": "Daymark contributors",
   "description": {
     "en": "Current event, time left and what’s next, with local thread shortcuts. Read-only Google Calendar. Use a private iCal address or your own Desktop OAuth client.",
